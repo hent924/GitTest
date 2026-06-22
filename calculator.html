@@ -88,7 +88,8 @@
       color: #1c1c1e;
     }
 
-    .btn-operator {
+    .btn-operator,
+    .btn-equals {
       background: #ff9f0a;
       color: #fff;
       font-size: 28px;
@@ -110,12 +111,6 @@
       width: 100%;
       justify-content: flex-start;
       padding-left: 26px;
-    }
-
-    .btn-equals {
-      background: #ff9f0a;
-      color: #fff;
-      font-size: 28px;
     }
   </style>
 </head>
@@ -160,11 +155,31 @@
 
     const resultEl = document.getElementById('result');
     const expressionEl = document.getElementById('expression');
+    const opSymbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+    const opButtons = document.querySelectorAll('.btn-operator');
+    const opBtnMap = {};
+    opButtons.forEach(b => { if (b.id) opBtnMap[b.id.slice(3)] = b; });
+
+    function clearActiveOp() {
+      opButtons.forEach(b => b.classList.remove('active'));
+    }
+
+    function showError() {
+      clear_();
+      currentInput = 'Error';
+      shouldResetInput = true;
+      updateDisplay();
+    }
 
     function updateDisplay() {
+      if (currentInput === 'Error') {
+        resultEl.textContent = 'Error';
+        resultEl.classList.remove('small');
+        return;
+      }
       const text = currentInput.length > 9 ? parseFloat(currentInput).toPrecision(7) : currentInput;
       resultEl.textContent = text;
-      resultEl.className = 'result' + (text.length > 9 ? ' small' : '');
+      resultEl.classList.toggle('small', text.length > 9);
     }
 
     function appendNumber(n) {
@@ -191,6 +206,7 @@
     }
 
     function setOperator(op) {
+      if (currentInput === 'Error') return;
       if (operator && !shouldResetInput) {
         calculate(true);
       }
@@ -198,12 +214,10 @@
       operator = op;
       shouldResetInput = true;
 
-      const opSymbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
       expressionEl.textContent = previousInput + ' ' + opSymbols[op];
 
-      document.querySelectorAll('.btn-operator').forEach(b => b.classList.remove('active'));
-      const opBtn = document.getElementById('op-' + op);
-      if (opBtn) opBtn.classList.add('active');
+      clearActiveOp();
+      if (opBtnMap[op]) opBtnMap[op].classList.add('active');
     }
 
     function calculate(chained = false) {
@@ -219,24 +233,24 @@
         case '*': result = a * b; break;
         case '/':
           if (b === 0) {
-            currentInput = 'Error';
-            operator = null;
-            previousInput = '';
-            expressionEl.textContent = '';
-            updateDisplay();
-            document.querySelectorAll('.btn-operator').forEach(b => b.classList.remove('active'));
+            showError();
             return;
           }
           result = a / b;
           break;
       }
 
+      if (!isFinite(result)) {
+        showError();
+        return;
+      }
+
       const resultStr = parseFloat(result.toPrecision(12)).toString();
 
       if (!chained) {
-        expressionEl.textContent = previousInput + ' ' + ({ '+': '+', '-': '−', '*': '×', '/': '÷' })[operator] + ' ' + currentInput + ' =';
+        expressionEl.textContent = previousInput + ' ' + opSymbols[operator] + ' ' + currentInput + ' =';
         operator = null;
-        document.querySelectorAll('.btn-operator').forEach(b => b.classList.remove('active'));
+        clearActiveOp();
       }
 
       currentInput = resultStr;
@@ -251,7 +265,7 @@
       operator = null;
       shouldResetInput = false;
       expressionEl.textContent = '';
-      document.querySelectorAll('.btn-operator').forEach(b => b.classList.remove('active'));
+      clearActiveOp();
       updateDisplay();
     }
 
